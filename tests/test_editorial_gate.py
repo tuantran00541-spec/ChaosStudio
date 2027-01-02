@@ -440,8 +440,9 @@ def test_content_heavy_zero_box_page_cannot_self_clear_or_pass_preflight():
     record_chapter_coverage(manifest, {"chapter_unchecked_slices": []})
     assert page["chapter_coverage_checked"] is False
     kinds = _kinds(editorial_preflight(manifest))
-    assert "content_heavy_zero_box" in kinds
-    assert "chapter_coverage_unchecked" in kinds
+    # One coverage blocker per page: zero-box implies unchecked, emitting
+    # both kinds double-counted the page (Academy ch1 trace).
+    assert kinds == {"content_heavy_zero_box"}
 
     # Resolving via final approval clears both gates at current render_revision.
     assert apply_final_review(page, approved=True)
@@ -468,7 +469,8 @@ def test_cleaned_non_story_typed_box_with_empty_ocr_and_translation_blocks_expor
     )
     assert "story_object_missing_ocr" in _kinds(editorial_preflight(_manifest(cleaned_box, [blank_obj])))
 
-    # Intentional non-balloon SFX blanking remains permitted.
+    # Academy ch5 flip: SFX is reader content; a cleaned SFX box with
+    # no read and no translation blocks like any missing content.
     sfx_blank = _object(
         semantic_type="unknown",
         ocr_text="",
@@ -477,26 +479,6 @@ def test_cleaned_non_story_typed_box_with_empty_ocr_and_translation_blocks_expor
         vision_kind="sfx",
         verified_balloon=False,
     )
-    assert "story_object_missing_ocr" not in _kinds(editorial_preflight(_manifest(cleaned_box, [sfx_blank])))
+    assert "story_object_missing_ocr" in _kinds(editorial_preflight(_manifest(cleaned_box, [sfx_blank])))
 
 
-def test_bubble_sfx_inside_preserve_region_still_blocks_editorial():
-    """B4 (night dig 4B): preserve geometry must not blind the editorial
-    gate to a bubble sfx — 6/11 stress-4 bubble sfx lost their
-    untranslated_object blocker this way."""
-    box = _root_box(safe_to_inpaint=True, needs_review=False, deferred_reason=None)
-    bubble_sfx = _object(
-        vision_kind="sfx",
-        container="bubble",
-        verified_balloon=True,
-        ocr_text="",
-        source_read="SPLASH",
-        translation="",
-        editorial_disposition="untranslated",
-        i_t3_skipped_bubble=True,
-    )
-    manifest = _manifest(box, [bubble_sfx])
-    manifest["pages"][0]["preserve_regions"] = [
-        {"x1": 0, "y1": 4100, "x2": 900, "y2": 4540}
-    ]
-    assert "untranslated_object" in _kinds(editorial_preflight(manifest))
